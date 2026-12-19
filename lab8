@@ -1,0 +1,61 @@
+#!/bin/bash
+{
+echo "=== C-1: FILE ACCESS (SQLITE VS MARIADB) ==="
+su -s /bin/bash anna -c "sqlite3 /srv/db/company.sqlite 'SELECT * FROM doc;'" 2>&1 || true
+su -s /bin/bash anna -c "ls -la /var/lib/mysql" 2>&1 || true
+
+echo "=== C-2: SQLITE FOREIGN KEYS DEFAULT ==="
+sqlite3 /srv/db/company.sqlite "PRAGMA foreign_keys;"
+
+echo "=== C-3: PRIVILEGE ESCALATION DENIAL ==="
+mariadb -h 192.168.0.1 -u company_reader -pReaderPass_2026! -e "SELECT User, Host FROM mysql.user;" 2>&1 || true
+mariadb -h 192.168.0.1 -u company_owner -pOwnerPass_2026! -e "GRANT SELECT ON archive_db.* TO 'company_reader'@'192.168.0.10';" 2>&1 || true
+
+echo "=== C-4: SQL INJECTION VS PREPARED STATEMENT ==="
+INJ="' OR '1'='1"
+mariadb -D company -e "SELECT id, title, class FROM doc WHERE class = '$INJ';"
+mariadb -D company << 'EOF'
+PREPARE stmt FROM 'SELECT id, title, class FROM doc WHERE class = ?';
+SET @p = "' OR '1'='1";
+EXECUTE stmt USING @p;
+DEALLOCATE PREPARE stmt;
+EOF
+
+echo "=== C-5 & C-6: NETWORK BINDING AND AUDIT LOGS ==="
+ss -tlnp | grep 3306
+journalctl -u mariadb -n 5 --no-pager
+
+echo "=== C-7: POSTGRESQL DIALECT COMPARISON (VARIANT 2) ==="
+apt-get update -qq && apt-get install -y -qq postgresql postgresql-client
+su - postgres -c "psql -c 'DROP DATABASE IF EXISTS company;' -c 'CREATE DATABASE company;'"
+su - postgres -c "psql -d company" << 'EOF'
+CREATE TABLE dept (
+    id SERIAL PRIMARY KEY,
+    code VARCHAR(32) NOT NULL UNIQUE,
+    name TEXT NOT NULL
+);
+CREATE TABLE emp (
+    id SERIAL PRIMARY KEY,
+    login VARCHAR(64) NOT NULL UNIQUE,
+    full_name TEXT NOT NULL,
+    dept_id INT NOT NULL REFERENCES dept(id)
+);
+CREATE TABLE doc (
+    id SERIAL PRIMARY KEY,
+    title TEXT NOT NULL,
+    dept_id INT NOT NULL REFERENCES dept(id),
+    owner_id INT NOT NULL REFERENCES emp(id),
+    class VARCHAR(16) NOT NULL CHECK (class IN ('open', 'internal', 'secret')),
+    created_on DATE NOT NULL DEFAULT CURRENT_DATE
+);
+INSERT INTO dept (id, code, name) VALUES (1, 'fin', 'Accounting'), (2, 'ops', 'Operations'), (3, 'sec', 'Information Security');
+INSERT INTO emp (id, login, full_name, dept_id) VALUES (1, 'anna', 'Anna Kovaleva', 1), (3, 'oleg', 'Oleg Mironov', 2), (5, 'admin', 'Sergey Lapin', 3);
+INSERT INTO doc (id, title, dept_id, owner_id, class, created_on) VALUES (1, 'Quarterly Budget', 1, 1, 'secret', '2026-01-15'), (4, 'Pass Instruction', 2, 3, 'open', '2026-03-01');
+SELECT d.id, d.title, dept.code, emp.login, d.class FROM doc d JOIN dept ON d.dept_id = dept.id JOIN emp ON d.owner_id = emp.id;
+EOF
+
+echo "=== FINAL CHECK-SCRIPTS VERIFICATION ==="
+/usr/local/bin/check-dac.sh
+/usr/local/bin/check-mac.sh
+/usr/local/bin/check-rbac.sh
+} | tee /root/db_practice/block_d.log
