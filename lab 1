@@ -1,3 +1,4 @@
+!#/bin/bash
 mkdir -p /root/db_practice
 script -c '
 echo "=== 1. ВХОДНОЙ КОНТРОЛЬ ==="
