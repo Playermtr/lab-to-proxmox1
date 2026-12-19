@@ -1,0 +1,4 @@
+systemctl is-active mariadb postgresql
+mariadb -D company -e "SELECT COUNT(*) AS docs FROM doc;"
+sqlite3 /srv/db/company.sqlite "SELECT COUNT(*) AS docs FROM doc;"
+/usr/local/bin/check-dac.sh && /usr/local/bin/check-mac.sh && /usr/local/bin/check-rbac.sh
