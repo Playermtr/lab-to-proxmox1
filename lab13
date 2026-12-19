@@ -1,0 +1,41 @@
+cat << 'EOF' > /root/db_practice/queries_sqlite.sql
+PRAGMA foreign_keys = ON;
+SELECT d.id, d.title, dept.code AS dept, emp.login AS owner, d.class FROM doc d JOIN dept ON d.dept_id = dept.id JOIN emp ON d.owner_id = emp.id WHERE d.class = 'secret';
+SELECT dept.code, COUNT(doc.id) AS docs_cnt FROM dept LEFT JOIN doc ON dept.id = doc.dept_id GROUP BY dept.code;
+SELECT * FROM v_open_docs;
+EOF
+
+cat << 'EOF' > /root/db_practice/queries_mariadb.sql
+USE company;
+SELECT d.id, d.title, dept.code AS dept, emp.login AS owner, d.class FROM doc d JOIN dept ON d.dept_id = dept.id JOIN emp ON d.owner_id = emp.id WHERE d.class = 'secret';
+SELECT dept.code, COUNT(doc.id) AS docs_cnt FROM dept LEFT JOIN doc ON dept.id = doc.dept_id GROUP BY dept.code;
+SELECT * FROM v_open_docs;
+EOF
+
+cat << 'EOF' > /root/db_practice/comparative_table.csv
+Criterion;SQLite (3.46.1);MariaDB (11.8.9);PostgreSQL (Variant 2)
+Storage location;/srv/db/company.sqlite + WAL;/var/lib/mysql/company/;/var/lib/postgresql/17/main/base/
+File owner;root:sec (0640);mysql:mysql (0700/0660);postgres:postgres (0700)
+Access subject;OS user/process;'user'@'host' in DB;ROLE + pg_hba.conf
+Default auth;OS DAC/MAC open();unix_socket / password;peer / scram-sha-256
+Transport;None (local VFS);Unix socket + TCP 192.168.0.1:3306;Unix socket + TCP 5432
+DB isolation;Separate files in FS;GRANT per db.*;Databases + Schemas + RLS
+Foreign keys;OFF by default (PRAGMA);ON by default (InnoDB);ON by default
+Auto-increment;INTEGER PRIMARY KEY AUTOINCREMENT;INT AUTO_INCREMENT;SERIAL / IDENTITY
+Locking behavior;File-level lock (database is locked);InnoDB row-level lock + wait timeout;MVCC + row-level lock
+Dump utility;sqlite3 .dump;mariadb-dump;pg_dump
+Audit & logs;WAL only;journald errors/warnings;journald + detailed log files
+EOF
+
+cat << 'EOF' > /root/db_practice/tech_debt.csv
+ID;Issue;Risk;Threat Category;Remediation in Next Lab
+1;No mandatory TLS on MariaDB 192.168.0.1:3306;Traffic and secret docs sniffing;Confidentiality (MITM/Sniffing);Deploy local CA and enable require_secure_transport=ON
+2;No Row-Level Security (RLS) on doc.class;company_reader sees secret rows;Confidentiality (Excessive privileges);Use SQL SECURITY DEFINER views or PostgreSQL RLS
+3;No full query audit log in MariaDB;Cannot trace unauthorized SELECTs;Accountability / Audit;Enable server_audit plugin in MariaDB
+4;SQLite foreign_keys OFF by default;Referential integrity loss without PRAGMA;Data Integrity;Wrap access or migrate critical DBs to server DBMS
+5;No automated scheduled backups with SHA-256;Data loss on disk failure or attack;Availability & Integrity;Configure systemd timer for automated dumps + verification
+6;No enforce AppArmor profile for mariadbd;OS access on RCE vulnerability;Host Compromise / Privilege Escalation;Create and enforce AppArmor profile for mariadbd
+EOF
+
+tar -czvf /root/lab4_artifacts_var2.tar.gz -C /root db_practice
+ls -lh /root/lab4_artifacts_var2.tar.gz
