@@ -1,0 +1,55 @@
+#!/bin/bash
+{
+echo "=== 1. JOIN AND GROUP BY (MARIADB) ==="
+mariadb -D company << 'EOF'
+SELECT d.id, d.title, dept.code AS dept, emp.login AS owner, d.class, d.created_on
+FROM doc d
+JOIN dept ON d.dept_id = dept.id
+JOIN emp ON d.owner_id = emp.id
+WHERE d.class = 'secret';
+
+SELECT dept.code AS dept, d.class, COUNT(*) AS doc_count
+FROM doc d
+JOIN dept ON d.dept_id = dept.id
+GROUP BY dept.code, d.class
+ORDER BY dept.code, d.class;
+
+CREATE OR REPLACE VIEW v_open_docs AS
+SELECT d.id, d.title, dept.name AS dept_name, emp.full_name AS owner_name, d.created_on
+FROM doc d
+JOIN dept ON d.dept_id = dept.id
+JOIN emp ON d.owner_id = emp.id
+WHERE d.class = 'open';
+
+SELECT * FROM v_open_docs;
+EOF
+
+echo "=== 2. VIEW IN SQLITE ==="
+sqlite3 -header -column /srv/db/company.sqlite << 'EOF'
+PRAGMA foreign_keys = ON;
+DROP VIEW IF EXISTS v_open_docs;
+CREATE VIEW v_open_docs AS
+SELECT d.id, d.title, dept.name AS dept_name, emp.full_name AS owner_name, d.created_on
+FROM doc d
+JOIN dept ON d.dept_id = dept.id
+JOIN emp ON d.owner_id = emp.id
+WHERE d.class = 'open';
+
+SELECT * FROM v_open_docs;
+EOF
+
+echo "=== 3. TRANSACTIONS: ROLLBACK AND COMMIT (MARIADB) ==="
+mariadb -D company << 'EOF'
+START TRANSACTION;
+INSERT INTO doc (id, title, dept_id, owner_id, class) VALUES (99, 'Temp Rollback Doc', 1, 1, 'open');
+SELECT id, title FROM doc WHERE id = 99;
+ROLLBACK;
+SELECT COUNT(*) AS count_after_rollback FROM doc WHERE id = 99;
+
+START TRANSACTION;
+INSERT INTO doc (id, title, dept_id, owner_id, class) VALUES (100, 'Temp Commit Doc', 2, 3, 'open');
+COMMIT;
+SELECT id, title FROM doc WHERE id = 100;
+DELETE FROM doc WHERE id = 100;
+EOF
+} | tee /root/db_practice/block_v.log
