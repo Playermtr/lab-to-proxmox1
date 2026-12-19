@@ -1,0 +1,18 @@
+mkdir -p /root/db_practice
+script -c '
+echo "=== 1. ВХОДНОЙ КОНТРОЛЬ ==="
+/usr/local/bin/check-dac.sh
+/usr/local/bin/check-mac.sh
+/usr/local/bin/check-rbac.sh
+[ -x /usr/local/bin/check-abac.sh ] && /usr/local/bin/check-abac.sh || echo "check-abac.sh: not present"
+
+echo "=== 2. УСТАНОВКА SQLITE И MARIADB ==="
+apt-get update && apt-get install -y sqlite3 mariadb-server mariadb-client
+
+echo "=== 3. ВЕРСИИ И СЛУЖБА ==="
+sqlite3 --version
+mariadb --version
+systemctl is-enabled mariadb
+systemctl is-active mariadb
+' /root/db_practice/block_a_install.log
+
