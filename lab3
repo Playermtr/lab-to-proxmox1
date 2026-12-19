@@ -113,18 +113,18 @@ INSERT INTO doc (id, title, dept_id, owner_id, class, created_on) VALUES
 (6, 'Backup Regulation', 3, 5, 'internal', '2026-03-20');
 EOF
 
-script -c '
-echo "=== 1. INIT SQLITE ==="
-sqlite3 /srv/db/company.sqlite < /root/db_practice/init_sqlite.sql
+{
+echo "=== 1. SQLITE TABLES ==="
 sqlite3 -header -column /srv/db/company.sqlite "PRAGMA foreign_keys=ON; SELECT * FROM dept; SELECT * FROM emp; SELECT * FROM doc;"
 
-echo "=== 2. INIT MARIADB ==="
-mariadb < /root/db_practice/init_mariadb.sql
+echo "=== 2. MARIADB TABLES ==="
 mariadb -D company -e "SELECT * FROM dept; SELECT * FROM emp; SELECT * FROM doc;"
 
-echo "=== 3. CONSTRAINTS CHECK (FK AND CHECK) ==="
-sqlite3 /srv/db/company.sqlite "PRAGMA foreign_keys=ON; INSERT INTO emp (login, full_name, dept_id) VALUES (\x27bad1\x27, \x27Test\x27, 999);" 2>&1 || true
-sqlite3 /srv/db/company.sqlite "PRAGMA foreign_keys=ON; INSERT INTO doc (title, dept_id, owner_id, class) VALUES (\x27BadDoc\x27, 1, 1, \x27topsecret\x27);" 2>&1 || true
-mariadb -D company -e "INSERT INTO emp (login, full_name, dept_id) VALUES (\x27bad1\x27, \x27Test\x27, 999);" 2>&1 || true
-mariadb -D company -e "INSERT INTO doc (title, dept_id, owner_id, class) VALUES (\x27BadDoc\x27, 1, 1, \x27topsecret\x27);" 2>&1 || true
-' /root/db_practice/block_b.log
+echo "=== 3. CONSTRAINTS CHECK (SQLITE) ==="
+sqlite3 /srv/db/company.sqlite "PRAGMA foreign_keys=ON; INSERT INTO emp (login, full_name, dept_id) VALUES ('bad1', 'Test', 999);" 2>&1 || true
+sqlite3 /srv/db/company.sqlite "PRAGMA foreign_keys=ON; INSERT INTO doc (title, dept_id, owner_id, class) VALUES ('BadDoc', 1, 1, 'topsecret');" 2>&1 || true
+
+echo "=== 4. CONSTRAINTS CHECK (MARIADB) ==="
+mariadb -D company -e "INSERT INTO emp (login, full_name, dept_id) VALUES ('bad1', 'Test', 999);" 2>&1 || true
+mariadb -D company -e "INSERT INTO doc (title, dept_id, owner_id, class) VALUES ('BadDoc', 1, 1, 'topsecret');" 2>&1 || true
+} | tee /root/db_practice/block_b.log
