@@ -1,0 +1,5 @@
+!#bin/bash
+apt-get update && apt-get install -y mariadb-client
+mariadb -h 192.168.0.1 -u company_reader -pReaderPass_2026! -D company -e "SELECT id, title, class FROM doc;"
+mariadb -h 192.168.0.1 -u company_reader -pReaderPass_2026! -D company -e "INSERT INTO doc (title, dept_id, owner_id, class) VALUES ('Hack', 1, 1, 'open');" 2>&1 || true
+mariadb -h 192.168.0.1 -u company_reader -pReaderPass_2026! -D archive_db -e "SELECT * FROM doc_archive;" 2>&1 || true
