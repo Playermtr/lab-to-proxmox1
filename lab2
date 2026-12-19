@@ -17,5 +17,6 @@ echo "=== 4. USERS AND AUTHENTICATION PLUGINS ==="
 mariadb -e "SELECT User, Host, plugin, authentication_string FROM mysql.user;"
 
 echo "=== 5. DEFAULT DATABASE PROPERTIES ==="
-mariadb -e "SHOW VARIABLES WHERE Variable_name IN ('\''datadir'\'','\''socket'\'','\''bind_address'\'','\''port'\'','\''character_set_server'\'','\''collation_server'\'','\''sql_mode'\'','\''default_storage_engine'\'');"
+mariadb -e "SHOW VARIABLES WHERE Variable_name IN (\"datadir\",\"socket\",\"bind_address\",\"port\",\"character_set_server\",\"collation_server\",\"sql_mode\",\"default_storage_engine\");"
 ' /root/db_practice/block_a_inv.log
+
