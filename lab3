@@ -1,0 +1,130 @@
+!#bin/bash
+mkdir -p /srv/db /root/db_practice
+chown root:root /srv/db && chmod 755 /srv/db
+
+cat << 'EOF' > /root/db_practice/init_sqlite.sql
+PRAGMA foreign_keys = ON;
+
+DROP TABLE IF EXISTS doc;
+DROP TABLE IF EXISTS emp;
+DROP TABLE IF EXISTS dept;
+
+CREATE TABLE dept (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL
+);
+
+CREATE TABLE emp (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    login TEXT NOT NULL UNIQUE,
+    full_name TEXT NOT NULL,
+    dept_id INTEGER NOT NULL,
+    FOREIGN KEY (dept_id) REFERENCES dept(id)
+);
+
+CREATE TABLE doc (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    dept_id INTEGER NOT NULL,
+    owner_id INTEGER NOT NULL,
+    class TEXT NOT NULL CHECK (class IN ('open', 'internal', 'secret')),
+    created_on DATE NOT NULL DEFAULT (DATE('now')),
+    FOREIGN KEY (dept_id) REFERENCES dept(id),
+    FOREIGN KEY (owner_id) REFERENCES emp(id)
+);
+
+INSERT INTO dept (id, code, name) VALUES
+(1, 'fin', 'Accounting'),
+(2, 'ops', 'Operations'),
+(3, 'sec', 'Information Security'),
+(4, 'hr', 'Human Resources');
+
+INSERT INTO emp (id, login, full_name, dept_id) VALUES
+(1, 'anna', 'Anna Kovaleva', 1),
+(2, 'boris', 'Boris Gushchin', 1),
+(3, 'oleg', 'Oleg Mironov', 2),
+(4, 'irina', 'Irina Sokolova', 2),
+(5, 'admin', 'Sergey Lapin', 3);
+
+INSERT INTO doc (id, title, dept_id, owner_id, class, created_on) VALUES
+(1, 'Quarterly Budget', 1, 1, 'secret', '2026-01-15'),
+(2, 'Reconciliation Act', 1, 2, 'internal', '2026-02-03'),
+(3, 'Shift Schedule', 2, 3, 'internal', '2026-02-10'),
+(4, 'Pass Instruction', 2, 4, 'open', '2026-03-01'),
+(5, 'Incident Report', 3, 5, 'secret', '2026-03-12'),
+(6, 'Backup Regulation', 3, 5, 'internal', '2026-03-20');
+EOF
+
+cat << 'EOF' > /root/db_practice/init_mariadb.sql
+CREATE DATABASE IF NOT EXISTS company CHARACTER SET utf8mb4 COLLATE utf8mb4_uca1400_ai_ci;
+USE company;
+
+SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS doc;
+DROP TABLE IF EXISTS emp;
+DROP TABLE IF EXISTS dept;
+SET FOREIGN_KEY_CHECKS = 1;
+
+CREATE TABLE dept (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    code VARCHAR(32) NOT NULL UNIQUE,
+    name VARCHAR(128) NOT NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE emp (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    login VARCHAR(64) NOT NULL UNIQUE,
+    full_name VARCHAR(128) NOT NULL,
+    dept_id INT NOT NULL,
+    CONSTRAINT fk_emp_dept FOREIGN KEY (dept_id) REFERENCES dept(id)
+) ENGINE=InnoDB;
+
+CREATE TABLE doc (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(255) NOT NULL,
+    dept_id INT NOT NULL,
+    owner_id INT NOT NULL,
+    class VARCHAR(16) NOT NULL CHECK (class IN ('open', 'internal', 'secret')),
+    created_on DATE NOT NULL DEFAULT (CURRENT_DATE),
+    CONSTRAINT fk_doc_dept FOREIGN KEY (dept_id) REFERENCES dept(id),
+    CONSTRAINT fk_doc_owner FOREIGN KEY (owner_id) REFERENCES emp(id)
+) ENGINE=InnoDB;
+
+INSERT INTO dept (id, code, name) VALUES
+(1, 'fin', 'Accounting'),
+(2, 'ops', 'Operations'),
+(3, 'sec', 'Information Security'),
+(4, 'hr', 'Human Resources');
+
+INSERT INTO emp (id, login, full_name, dept_id) VALUES
+(1, 'anna', 'Anna Kovaleva', 1),
+(2, 'boris', 'Boris Gushchin', 1),
+(3, 'oleg', 'Oleg Mironov', 2),
+(4, 'irina', 'Irina Sokolova', 2),
+(5, 'admin', 'Sergey Lapin', 3);
+
+INSERT INTO doc (id, title, dept_id, owner_id, class, created_on) VALUES
+(1, 'Quarterly Budget', 1, 1, 'secret', '2026-01-15'),
+(2, 'Reconciliation Act', 1, 2, 'internal', '2026-02-03'),
+(3, 'Shift Schedule', 2, 3, 'internal', '2026-02-10'),
+(4, 'Pass Instruction', 2, 4, 'open', '2026-03-01'),
+(5, 'Incident Report', 3, 5, 'secret', '2026-03-12'),
+(6, 'Backup Regulation', 3, 5, 'internal', '2026-03-20');
+EOF
+
+script -c '
+echo "=== 1. INIT SQLITE ==="
+sqlite3 /srv/db/company.sqlite < /root/db_practice/init_sqlite.sql
+sqlite3 -header -column /srv/db/company.sqlite "PRAGMA foreign_keys=ON; SELECT * FROM dept; SELECT * FROM emp; SELECT * FROM doc;"
+
+echo "=== 2. INIT MARIADB ==="
+mariadb < /root/db_practice/init_mariadb.sql
+mariadb -D company -e "SELECT * FROM dept; SELECT * FROM emp; SELECT * FROM doc;"
+
+echo "=== 3. CONSTRAINTS CHECK (FK AND CHECK) ==="
+sqlite3 /srv/db/company.sqlite "PRAGMA foreign_keys=ON; INSERT INTO emp (login, full_name, dept_id) VALUES (\x27bad1\x27, \x27Test\x27, 999);" 2>&1 || true
+sqlite3 /srv/db/company.sqlite "PRAGMA foreign_keys=ON; INSERT INTO doc (title, dept_id, owner_id, class) VALUES (\x27BadDoc\x27, 1, 1, \x27topsecret\x27);" 2>&1 || true
+mariadb -D company -e "INSERT INTO emp (login, full_name, dept_id) VALUES (\x27bad1\x27, \x27Test\x27, 999);" 2>&1 || true
+mariadb -D company -e "INSERT INTO doc (title, dept_id, owner_id, class) VALUES (\x27BadDoc\x27, 1, 1, \x27topsecret\x27);" 2>&1 || true
+' /root/db_practice/block_b.log
