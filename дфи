@@ -1,0 +1,16 @@
+{
+set -x
+mariadb -D company -e "SELECT dept.code, dept.name, COUNT(doc.id) AS docs_cnt FROM dept LEFT JOIN doc ON dept.id = doc.dept_id GROUP BY dept.id, dept.code, dept.name;"
+
+mariadb -D company -e "SET SESSION innodb_lock_wait_timeout=2; START TRANSACTION; UPDATE doc SET title='Lock1' WHERE id=1; SELECT SLEEP(3); ROLLBACK;" &
+sleep 1
+mariadb -D company -e "SET SESSION innodb_lock_wait_timeout=2; UPDATE doc SET title='Lock2' WHERE id=1;" 2>&1 || true
+wait
+
+su -s /bin/bash anna -c "head -c 32 /srv/db/company.sqlite" 2>&1 || true
+head -c 16 /srv/db/company.sqlite | strings
+
+grep -E "CREATE TABLE|INSERT INTO" /root/db_practice/backup_company_sqlite.sql | head -n 6
+grep -E "CREATE TABLE|INSERT INTO" /root/db_practice/backup_mariadb.sql | head -n 6
+set +x
+} | tee /root/db_practice/block_e.log
