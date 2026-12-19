@@ -1,0 +1,21 @@
+!#/bin/bash
+script -c '
+echo "=== 1. ПРОЦЕСС И УЧЕТНАЯ ЗАПИСЬ СЛУЖБЫ ==="
+ps -eo user,group,pid,comm,args | grep -E "[m]ariadbd|[m]ysqld"
+
+echo "=== 2. КАТАЛОГИ ДАННЫХ, ЖУРНАЛЫ И КОНФИГИ ==="
+ls -ld /var/lib/mysql /var/log/mysql /etc/mysql /etc/mysql/mariadb.conf.d
+ls -l /etc/mysql/mariadb.conf.d/
+
+echo "=== 3. СЕТЕВЫЕ ПОРТЫ И СОКЕТЫ ==="
+ss -tlnp | grep -E "3306|mariadb|mysqld"
+ls -la /run/mysqld/
+
+echo "=== 4. ПОЛЬЗОВАТЕЛИ И ПЛАГИНЫ АУТЕНТИФИКАЦИИ ==="
+mariadb -e "SELECT User, Host, plugin, authentication_string FROM mysql.user;"
+
+echo "=== 5. СВОЙСТВА БАЗЫ ПО УМОЛЧАНИЮ ==="
+mariadb -e "SHOW VARIABLES WHERE Variable_name IN (\x27datadir\x27,\x27socket\x27,\x27bind_address\x27,\x27port\x27,\x27character_set_server\x27,\x27collation_server\x27,\x27sql_mode\x27,\x27default_storage_engine\x27);"
+' /root/db_practice/block_a_inv.log
+
+
