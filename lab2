@@ -1,4 +1,6 @@
-!#/bin/bash
+#!/bin/bash
+mkdir -p /root/db_practice
+
 script -c '
 echo "=== 1. ПРОЦЕСС И УЧЕТНАЯ ЗАПИСЬ СЛУЖБЫ ==="
 ps -eo user,group,pid,comm,args | grep -E "[m]ariadbd|[m]ysqld"
@@ -15,7 +17,7 @@ echo "=== 4. ПОЛЬЗОВАТЕЛИ И ПЛАГИНЫ АУТЕНТИФИКАЦ
 mariadb -e "SELECT User, Host, plugin, authentication_string FROM mysql.user;"
 
 echo "=== 5. СВОЙСТВА БАЗЫ ПО УМОЛЧАНИЮ ==="
-mariadb -e "SHOW VARIABLES WHERE Variable_name IN (\x27datadir\x27,\x27socket\x27,\x27bind_address\x27,\x27port\x27,\x27character_set_server\x27,\x27collation_server\x27,\x27sql_mode\x27,\x27default_storage_engine\x27);"
+mariadb -e "SHOW VARIABLES WHERE Variable_name IN ('\''datadir'\'','\''socket'\'','\''bind_address'\'','\''port'\'','\''character_set_server'\'','\''collation_server'\'','\''sql_mode'\'','\''default_storage_engine'\'');"
 ' /root/db_practice/block_a_inv.log
 
 
