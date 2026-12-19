@@ -1,9 +1,2 @@
-!#bin/bash
-cat << 'EOF' > /etc/mysql/mariadb.conf.d/60-lab-net.cnf
-[mysqld]
-bind-address = 192.168.0.1
-
-[mariadb]
-bind-address = 192.168.0.1
-EOF
+printf "[mysqld]\nbind-address = 192.168.0.1\n[mariadb]\nbind-address = 192.168.0.1\n" > /etc/mysql/mariadb.conf.d/60-lab-net.cnf
 systemctl restart mariadb && ss -tlnp | grep 3306
