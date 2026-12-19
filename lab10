@@ -9,8 +9,5 @@ wait
 
 su -s /bin/bash anna -c "head -c 32 /srv/db/company.sqlite" 2>&1 || true
 head -c 16 /srv/db/company.sqlite | strings
-
-grep -E "CREATE TABLE|INSERT INTO" /root/db_practice/backup_company_sqlite.sql | head -n 6
-grep -E "CREATE TABLE|INSERT INTO" /root/db_practice/backup_mariadb.sql | head -n 6
 set +x
-} | tee /root/db_practice/block_e.log
+} | tee /root/db_practice/check_9_12_16.log
