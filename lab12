@@ -1,0 +1,3 @@
+printf "CHANGE REQUEST: Enable internal network access to MariaDB on srv (192.168.0.1:3306) for client cli (192.168.0.10).\nCHANGE LOG:\n1. /etc/mysql/mariadb.conf.d/50-server.cnf: bind-address = 192.168.0.1.\n2. /srv/db/company.sqlite: permissions 0640 root:sec (dir 0750).\n3. Created company, archive_db and roles company_owner, company_reader, archive_owner, archive_reader.\n" > /root/db_practice/change_request_and_log.txt
+tar -czvf /root/lab4_artifacts_var2.tar.gz -C /root db_practice
+ls -lh /root/lab4_artifacts_var2.tar.gz
